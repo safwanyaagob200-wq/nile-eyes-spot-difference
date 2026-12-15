@@ -282,7 +282,7 @@ function poseShot(name) {
     state.found = new Set(["sun", "lantern", "cat"]);
     state.score = 475; state.streak = 3; state.bestStreak = 3;
     state.timeLeft = 71;
-    state.message = "✓ the market cat slipped away — 4 to go · 🔥 streak 3";
+    state.message = "✓ the market cat's coat lightened — 4 to go · 🔥 streak 3";
     state.messageKind = "good";
     state.effects = [{ side: 1, x: 118, y: 424, at: now - 0.25, points: 150 }];
   } else if (name === "boss") {

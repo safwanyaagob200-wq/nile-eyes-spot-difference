@@ -33,9 +33,12 @@ Market at golden hour, and your first find is seconds away.
    at the confluence, bridge lights, a **moving falcon** difference and
    **appearing fireflies** that only gather on the changed side.
 
-Each level hides 7 differences — a colour changed, an object vanished, a
-patch appeared — painted into the scene itself, never pasted on top.
-Levels unlock as you clear them; later hunts give you less time.
+Each level hides 7 deliberately subtle differences — a hue warmed by a
+shade, an object shrunk a little, a detail shifted a few pixels, two
+dates missing from a palm — painted into the scene itself, never pasted
+on top. Nothing vanishes outright; you have to really look. Levels
+unlock as you clear them; later hunts give you less time and finer
+changes, and the boss level is the hardest hunt of all.
 
 ## How to play
 

@@ -193,7 +193,7 @@ function drawPanel(c, state, level, side, t) {
 }
 
 export function diffPos(diff, side, t) {
-  if (diff.id === "falcon" && side === 1) return { x: 238, y: 92 + Math.sin(t * 2.2) * 5 };
+  if (diff.id === "falcon" && side === 1) return { x: 206, y: 106 + Math.sin(t * 2.2) * 5 };
   if (diff.id === "falcon") return { x: 180, y: 120 + Math.sin(t * 2.2) * 5 };
   return { x: diff.x, y: diff.y };
 }
