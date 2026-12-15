@@ -23,7 +23,47 @@ function normalise(data) {
     achievements: Array.isArray(data.achievements) ? data.achievements : [],
     totalScore: Number(data.totalScore) || 0,
     gamesPlayed: Number(data.gamesPlayed) || 0,
+    xp: Number(data.xp) || 0,
+    bestCombo: Number(data.bestCombo) || 0,
+    totalFinds: Number(data.totalFinds) || 0,
   };
+}
+
+// Player progression: XP accumulates across hunts; each level needs a
+// little more than the last and carries a title worthy of the Nile.
+export const TITLES = [
+  { title: "Novice Eye", arabic: "عين مبتدئة" },
+  { title: "River Watcher", arabic: "مراقب النهر" },
+  { title: "Market Hawk", arabic: "صقر السوق" },
+  { title: "Falcon Eye", arabic: "عين الصقر" },
+  { title: "Legendary Seeker", arabic: "الباحث الأسطوري" },
+  { title: "Lord of the Nile", arabic: "سيد النيل" },
+  { title: "Eye of the Two Niles", arabic: "عين النيلين" },
+];
+
+export function xpForLevel(level) { return 100 + (level - 1) * 80; }
+
+export function playerLevel(xp) {
+  let level = 1, rest = xp;
+  while (rest >= xpForLevel(level)) { rest -= xpForLevel(level); level += 1; }
+  const need = xpForLevel(level);
+  const t = TITLES[Math.min(level - 1, TITLES.length - 1)];
+  return { level, title: t.title, arabic: t.arabic, into: rest, need, frac: rest / need };
+}
+
+// Combo: consecutive finds without a mistake multiply every find.
+// ×1 → ×1.5 → ×2 → ×2.5 → ×3 cap, so a clean run truly pays.
+export function comboMultiplier(streak) {
+  return Math.min(3, 1 + Math.max(0, streak) * 0.5);
+}
+
+export function xpForResult(result, level) {
+  let xp = 40 + result.stars * 25 + result.bestStreak * 6;
+  if (result.mistakes === 0) xp += 30;
+  if (result.hintsUsed === 0) xp += 20;
+  if (level.golden) xp = Math.round(xp * 1.5);
+  if (level.boss) xp *= 2;
+  return xp;
 }
 
 export function storeSave(save) {
@@ -50,7 +90,7 @@ export function starsFor({ mistakes, hintsUsed, timeLeft, timeTotal }) {
 }
 
 export function findPoints(streak, golden) {
-  const base = 100 + Math.min(streak, 8) * 25;
+  const base = Math.round(100 * comboMultiplier(streak));
   return golden ? base * 2 : base;
 }
 
@@ -63,7 +103,16 @@ export function finishBonus(timeLeft, golden) {
 // card can celebrate records and achievements by name.
 export function recordResult(save, level, result) {
   const rec = levelRecord(save, level.id);
-  const earned = { newBestScore: false, newBestTime: false, achievements: [] };
+  const before = playerLevel(save.xp || 0).level;
+  const xpGain = xpForResult(result, level);
+  save.xp = (save.xp || 0) + xpGain;
+  save.bestCombo = Math.max(save.bestCombo || 0, result.bestStreak);
+  save.totalFinds = (save.totalFinds || 0) + level.diffs.length;
+  const after = playerLevel(save.xp);
+  const earned = {
+    newBestScore: false, newBestTime: false, achievements: [],
+    xpGain, levelUp: after.level > before ? after : null, player: after,
+  };
   if (result.score > rec.bestScore) { rec.bestScore = result.score; earned.newBestScore = true; }
   if (rec.bestTime === null || result.timeUsed < rec.bestTime) {
     rec.bestTime = Math.round(result.timeUsed * 10) / 10;
@@ -85,6 +134,8 @@ export function recordResult(save, level, result) {
   if (result.hintsUsed === 0) grant("legend");
   if (result.timeUsed <= level.time * 0.45) grant("speed");
   if (result.bestStreak >= 7) grant("streak");
+  if (comboMultiplier(result.bestStreak - 1) >= 3) grant("combo");
+  if (after.level >= 5) grant("veteran");
   if (level.boss) grant("nile-lord");
   if (LEVELS.every((l) => levelRecord(save, l.id).stars >= 3)) grant("stars");
   storeSave(save);

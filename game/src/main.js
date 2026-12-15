@@ -7,6 +7,7 @@ import { LEVELS, PANEL, TAGLINE } from "./config.js";
 import { draw, buttonsFor, PANELS, diffPos } from "./render.js";
 import {
   loadSave, isUnlocked, starsFor, findPoints, finishBonus, recordResult,
+  comboMultiplier,
 } from "./world.js";
 import {
   unlockAudio, toggleMute, isMuted, playFind, playWrong, playHint,
@@ -42,6 +43,7 @@ const state = {
   save: loadSave(),
   muted: false,
   earned: null,
+  toasts: [],
   lastResult: null,
   mapCards: [],
   lastTickSecond: -1,
@@ -103,6 +105,12 @@ function finishLevel(won) {
       hintsUsed: state.hintsUsed, bonus,
     };
     if (!shot) state.earned = recordResult(state.save, level(), state.lastResult);
+    if (state.earned?.levelUp) {
+      state.toasts.push({ text: `⬆ LEVEL ${state.earned.levelUp.level} — ${state.earned.levelUp.title} · ${state.earned.levelUp.arabic}`, at: now });
+    }
+    for (const a of state.earned?.achievements || []) {
+      if (a) state.toasts.push({ text: `${a.icon} Achievement unlocked — ${a.name} · ${a.arabic}`, at: now });
+    }
     playWin(stars);
     setMode("result");
   } else {
@@ -139,9 +147,13 @@ function tapPanel(side, px, py) {
     if (state.hintId === best.id) state.hintId = null;
     playFind(state.streak - 1);
     const left = level().diffs.length - state.found.size;
+    const mult = comboMultiplier(state.streak - 1);
+    if (mult >= 2 && left > 0) {
+      state.toasts.push({ text: `🔥 COMBO ×${mult} — keep the streak alive!`, at: now });
+    }
     state.message = left === 0
       ? "🎉 Every difference found!"
-      : `✓ ${best.label} — ${left} to go${state.streak >= 3 ? ` · 🔥 streak ${state.streak}` : ""}`;
+      : `✓ ${best.label} — ${left} to go${state.streak >= 2 ? ` · 🔥 combo ×${comboMultiplier(state.streak)} next` : ""}`;
     state.messageKind = "good";
     if (left === 0) finishLevel(true);
   } else {
@@ -282,14 +294,17 @@ function poseShot(name) {
     state.found = new Set(["sun", "lantern", "cat"]);
     state.score = 475; state.streak = 3; state.bestStreak = 3;
     state.timeLeft = 71;
-    state.message = "✓ the market cat's coat lightened — 4 to go · 🔥 streak 3";
+    state.save.xp = 640; state.save.bestCombo = 5;
+    state.message = "✓ the market cat's coat lightened — 4 to go · 🔥 combo ×2.5 next";
     state.messageKind = "good";
-    state.effects = [{ side: 1, x: 118, y: 424, at: now - 0.25, points: 150 }];
+    state.toasts = [{ text: "🔥 COMBO ×2 — keep the streak alive!", at: now - 0.4 }];
+    state.effects = [{ side: 1, x: 118, y: 424, at: now - 0.25, points: 200 }];
   } else if (name === "boss") {
     startLevel(5);
     state.found = new Set(["moon", "bridge", "tower"]);
     state.score = 640; state.streak = 2; state.bestStreak = 3;
     state.mistakes = 1; state.hintsLeft = 2; state.hintsUsed = 1;
+    state.save.xp = 940;
     state.timeLeft = 44;
     state.message = "👑 Boss hunt — the falcon moved, fireflies gather…";
     state.messageKind = "info";
@@ -302,10 +317,26 @@ function poseShot(name) {
       oasis: { bestScore: 1710, bestTime: 41.6, stars: 3, clears: 1 },
       workshop: { bestScore: 860, bestTime: 63.3, stars: 2, clears: 1 },
     };
-    state.save.achievements = ["falcon-eye", "legend", "speed", "streak"];
+    state.save.achievements = ["falcon-eye", "legend", "speed", "streak", "combo"];
     state.save.totalScore = 6015;
     state.save.gamesPlayed = 6;
+    state.save.xp = 1180; state.save.bestCombo = 7; state.save.totalFinds = 42;
     setMode("map");
+  } else if (name === "records") {
+    startLevel(0);
+    state.save.levels = {
+      market: { bestScore: 1325, bestTime: 38.4, stars: 3, clears: 2 },
+      nile: { bestScore: 1180, bestTime: 47.2, stars: 3, clears: 1 },
+      jabana: { bestScore: 940, bestTime: 55.9, stars: 2, clears: 1 },
+      oasis: { bestScore: 2140, bestTime: 41.6, stars: 3, clears: 1 },
+      workshop: { bestScore: 860, bestTime: 63.3, stars: 2, clears: 1 },
+      boss: { bestScore: 1560, bestTime: 58.1, stars: 2, clears: 1 },
+    };
+    state.save.achievements = ["falcon-eye", "legend", "speed", "streak", "combo", "nile-lord"];
+    state.save.totalScore = 8005;
+    state.save.gamesPlayed = 7;
+    state.save.xp = 1180; state.save.bestCombo = 7; state.save.totalFinds = 49;
+    setMode("log");
   } else if (name === "result") {
     startLevel(3);
     state.found = new Set(level().diffs.map((d) => d.id));
@@ -315,8 +346,11 @@ function poseShot(name) {
       score: 2140, timeUsed: 47.0, stars: 3, bestStreak: 7,
       mistakes: 0, hintsUsed: 0, bonus: 760,
     };
+    state.save.xp = 1180;
     state.earned = {
-      newBestScore: true, newBestTime: true,
+      newBestScore: true, newBestTime: true, xpGain: 285,
+      levelUp: { level: 5, title: "Legendary Seeker", arabic: "الباحث الأسطوري", into: 60, need: 420, frac: 60 / 420 },
+      player: { level: 5, title: "Legendary Seeker", arabic: "الباحث الأسطوري", into: 60, need: 420, frac: 60 / 420 },
       achievements: [{ icon: "🏆", name: "Falcon Eye", arabic: "عين الصقر" }],
     };
     setMode("result");

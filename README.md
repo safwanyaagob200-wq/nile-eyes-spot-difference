@@ -45,19 +45,28 @@ changes, and the boss level is the hardest hunt of all.
 - **Tap / click** either picture where something changed. A gold ring and
   a burst of sparks mark the find on both panels; the counter in the
   middle counts down what's left, with progress pips under it.
-- **Streaks pay**: consecutive finds without a mistake climb a points
-  ladder (100, 125, 150 …) and a plucked-note scale. A **wrong tap costs
-  5 seconds**, breaks the streak, shakes the frame and leaves a red ✗.
+- **Combo pays**: consecutive finds without a mistake build a combo
+  multiplier — ×1 → ×1.5 → ×2 → ×2.5 → ×3 — shown live in the HUD with
+  toast callouts and star-burst effects on every find. A **wrong tap
+  costs 5 seconds**, breaks the combo, shakes the frame and leaves a
+  red ✗.
+- **XP & player levels**: every clear earns XP (more for stars, clean
+  hunts, the Golden Round and the boss). Level up through titles from
+  Novice Eye عين مبتدئة to Eye of the Two Niles عين النيلين, with an XP
+  bar in the HUD and a level-up celebration on the result card.
 - **3 hints** per level ring one hiding spot in blue — but the Legendary
   Seeker achievement wants a hint-free clear.
 - **Stars** reward a clean, fast hunt: ⭐⭐⭐ for flawless with time to
   spare. The result card shows score, time, best streak, and celebrates
   **NEW BEST SCORE / NEW BEST TIME** when you break your own records.
-- **Records** (🏆) is your logbook: best score, best time and stars per
-  level, plus six achievements — 🏆 Falcon Eye عين الصقر, ⚡ Master of
-  Speed سيد السرعة, 💎 Legendary Seeker الباحث الأسطوري, 👑 Lord of the
-  Nile سيد النيل, ⭐ Star Collector جامع النجوم, 🔥 Unbroken Streak.
-  Everything persists in `localStorage`.
+- **Records** (🏆) is your personal leaderboard: your best hunts ranked
+  🥇🥈🥉 with score, stars and best time, your player level and XP
+  progress, best combo and total finds, plus eight achievements with
+  unlock toasts — 🏆 Falcon Eye عين الصقر, ⚡ Master of Speed سيد
+  السرعة, 💎 Legendary Seeker الباحث الأسطوري, 👑 Lord of the Nile سيد
+  النيل, ⭐ Star Collector جامع النجوم, 🔥 Unbroken Streak, 🌪 Combo
+  Storm, 🎖 Nile Veteran. Confetti rains when you break a record or
+  level up. Everything persists in `localStorage`.
 - The scenes live while you hunt: birds cross, lanterns glow, jabana
   smoke curls, the Nile shimmers, the workshop fan spins, stars twinkle
   over the confluence.

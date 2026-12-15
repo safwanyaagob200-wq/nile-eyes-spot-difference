@@ -115,6 +115,8 @@ export const ACHIEVEMENTS = [
   { id: "nile-lord", icon: "👑", name: "Lord of the Nile", arabic: "سيد النيل", how: "Complete the boss level" },
   { id: "stars", icon: "⭐", name: "Star Collector", arabic: "جامع النجوم", how: "Earn three stars on every level" },
   { id: "streak", icon: "🔥", name: "Unbroken Streak", arabic: "سلسلة لا تنكسر", how: "Seven finds in a row without a mistake" },
+  { id: "combo", icon: "🌪", name: "Combo Storm", arabic: "عاصفة الكومبو", how: "Reach a ×3 combo in one hunt" },
+  { id: "veteran", icon: "🎖", name: "Nile Veteran", arabic: "مخضرم النيل", how: "Reach player level 5" },
 ];
 
 export const TAGLINE = "هل تعتقد أن ملاحظتك لا تُهزم؟ حان وقت الاختبار.";

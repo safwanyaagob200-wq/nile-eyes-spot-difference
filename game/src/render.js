@@ -4,7 +4,7 @@
 
 import { LEVELS, ACHIEVEMENTS, PANEL, TAGLINE, TITLE, TITLE_EN } from "./config.js";
 import { paintScene } from "./scenes.js";
-import { levelRecord, isUnlocked, formatTime } from "./world.js";
+import { levelRecord, isUnlocked, formatTime, playerLevel, comboMultiplier } from "./world.js";
 
 export const VIEW = { w: 1280, h: 720 };
 export const PANELS = [
@@ -106,8 +106,20 @@ function drawHeader(c, state, level) {
   c.beginPath(); c.arc(2.5, -2.5, 2, 0, Math.PI * 2);
   c.fillStyle = "#fff"; c.fill();
   c.restore();
-  text(c, TITLE, 94, 34, 34, CREAM, "left");
-  text(c, TITLE_EN, 96, 66, 15, GOLD, "left");
+  text(c, TITLE, 94, 30, 32, CREAM, "left");
+  text(c, TITLE_EN, 96, 58, 14, GOLD, "left");
+  // XP bar + player level/title
+  const pl = playerLevel(state.save.xp || 0);
+  text(c, `Lv ${pl.level} · ${pl.title}`, 96, 80, 13.5, "rgba(247,234,208,0.85)", "left");
+  rr(c, 238, 74, 150, 11, 5.5);
+  c.fillStyle = "rgba(247,234,208,0.18)"; c.fill();
+  if (pl.frac > 0) {
+    rr(c, 238, 74, 150 * Math.min(1, pl.frac), 11, 5.5);
+    const xg = c.createLinearGradient(238, 0, 388, 0);
+    xg.addColorStop(0, "#2a8aa8"); xg.addColorStop(1, "#ffd166");
+    c.fillStyle = xg; c.fill();
+  }
+  text(c, `${pl.into}/${pl.need} XP`, 396, 80, 12.5, GOLD, "left", "normal");
   text(c, level.name, 640, 32, 30, CREAM, "center");
   const sub = level.golden ? "✨ GOLDEN ROUND · double points ✨"
     : level.boss ? "👑 BOSS LEVEL · moving & appearing differences"
@@ -116,7 +128,9 @@ function drawHeader(c, state, level) {
   const urgent = state.timeLeft <= 10 && state.mode === "play";
   pill(c, 884, 14, 168, "⏱ TIME", formatTime(state.timeLeft), urgent ? "#ff7a5c" : GOLD);
   pill(c, 1066, 14, 186, "⭐ SCORE", String(state.score));
-  text(c, `🔥 streak ${state.streak}`, 968, 80, 16, state.streak >= 3 ? "#ffb35c" : "rgba(247,234,208,0.75)", "center");
+  const mult = comboMultiplier(state.streak);
+  text(c, state.streak >= 2 ? `🔥 COMBO ×${mult}` : `🔥 combo ×${mult}`, 968, 80, 16,
+    state.streak >= 2 ? "#ffb35c" : "rgba(247,234,208,0.75)", "center");
   text(c, `✗ mistakes ${state.mistakes}`, 1159, 80, 16, "rgba(247,234,208,0.75)", "center");
 }
 
@@ -177,12 +191,22 @@ function drawPanel(c, state, level, side, t) {
     if (e.side !== side) continue;
     const age = t - e.at;
     if (age > 1.1) continue;
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + age * 2;
-      const dist = 14 + age * 72;
-      const px = e.x + Math.cos(a) * dist, py = e.y + Math.sin(a) * dist - age * 22;
-      c.fillStyle = `rgba(255,${205 - i * 4},90,${1 - age / 1.1})`;
-      c.beginPath(); c.arc(px, py, 3.6 - age * 1.6, 0, Math.PI * 2); c.fill();
+    // expanding shockwave ring
+    c.strokeStyle = `rgba(255,209,102,${0.75 * (1 - age / 1.1)})`;
+    c.lineWidth = 3.5 - age * 2;
+    c.beginPath(); c.arc(e.x, e.y, 12 + age * 78, 0, Math.PI * 2); c.stroke();
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + age * 2.4;
+      const dist = 14 + age * 86;
+      const px = e.x + Math.cos(a) * dist, py = e.y + Math.sin(a) * dist - age * 26 + age * age * 30;
+      const s = Math.max(1.2, 6.5 - age * 4.5);
+      c.fillStyle = `rgba(255,${215 - i * 3},90,${1 - age / 1.1})`;
+      // four-point star sparkle
+      c.beginPath();
+      c.moveTo(px, py - s); c.quadraticCurveTo(px, py, px + s, py);
+      c.quadraticCurveTo(px, py, px, py + s); c.quadraticCurveTo(px, py, px - s, py);
+      c.quadraticCurveTo(px, py, px, py - s);
+      c.fill();
     }
     if (e.points) {
       text(c, `+${e.points}`, e.x, e.y - 44 - age * 34, 25,
@@ -293,21 +317,35 @@ function drawResult(c, state, level, t) {
   const rows = [
     ["Score", String(r.score)],
     ["Time", `${r.timeUsed.toFixed(1)}s`],
-    ["Best streak", `🔥 ${r.bestStreak}`],
+    ["Best combo", `🔥 ×${comboMultiplier(Math.max(0, r.bestStreak - 1))} (${r.bestStreak} in a row)`],
     ["Mistakes · Hints", `${r.mistakes} · ${r.hintsUsed}`],
   ];
+  if (won && state.earned?.xpGain) rows.push(["XP earned", `+${state.earned.xpGain} XP`]);
   rows.forEach(([k, v], i) => {
-    const y = 318 + i * 42;
+    const y = 312 + i * 37;
     text(c, k, 470, y, 20, "rgba(247,234,208,0.8)", "left", "normal");
-    text(c, v, 810, y, 22, CREAM, "right");
+    text(c, v, 810, y, 22, k === "XP earned" ? "#7de08a" : CREAM, "right");
   });
-  let y = 480;
+  // XP progress bar toward next player level
+  if (won && state.earned?.player) {
+    const pl = state.earned.player;
+    text(c, `Lv ${pl.level}`, 470, 478, 16, GOLD, "left");
+    rr(c, 530, 472, 280, 12, 6);
+    c.fillStyle = "rgba(247,234,208,0.18)"; c.fill();
+    rr(c, 530, 472, 280 * Math.min(1, pl.frac), 12, 6);
+    const xg = c.createLinearGradient(530, 0, 810, 0);
+    xg.addColorStop(0, "#2a8aa8"); xg.addColorStop(1, "#ffd166");
+    c.fillStyle = xg; c.fill();
+  }
+  let y = 508;
   if (won && state.earned) {
     const notes = [];
-    if (state.earned.newBestScore) notes.push("✨ NEW BEST SCORE!");
-    if (state.earned.newBestTime) notes.push("⚡ NEW BEST TIME!");
+    if (state.earned.levelUp) notes.push(`⬆ LEVEL UP! Lv ${state.earned.levelUp.level} — ${state.earned.levelUp.arabic}`);
+    if (state.earned.newBestScore && state.earned.newBestTime) notes.push("✨ NEW BEST SCORE · ⚡ NEW BEST TIME!");
+    else if (state.earned.newBestScore) notes.push("✨ NEW BEST SCORE!");
+    else if (state.earned.newBestTime) notes.push("⚡ NEW BEST TIME!");
     for (const a of state.earned.achievements) if (a) notes.push(`${a.icon} ${a.name} — ${a.arabic}`);
-    for (const n of notes.slice(0, 3)) {
+    for (const n of notes.slice(0, 2)) {
       text(c, n, 640, y, 20, "#ffd166", "center");
       y += 27;
     }
@@ -356,31 +394,50 @@ function drawMap(c, state, t) {
 }
 
 function drawLog(c, state, t) {
-  overlayCard(c, 150, 62, 980, 616);
-  text(c, "🏆 Records & Achievements", 640, 112, 36, CREAM, "center");
-  text(c, `Total score ${state.save.totalScore} · hunts finished ${state.save.gamesPlayed}`,
-    640, 148, 18, GOLD, "center", "normal");
+  overlayCard(c, 90, 52, 1100, 628);
+  const pl = playerLevel(state.save.xp || 0);
+  text(c, "🏆 Records & Achievements", 640, 96, 36, CREAM, "center");
+  text(c, `Lv ${pl.level} · ${pl.title} · ${pl.arabic}   ·   total score ${state.save.totalScore}   ·   best combo 🔥 ${state.save.bestCombo || 0}   ·   finds ${state.save.totalFinds || 0}`,
+    640, 130, 17, GOLD, "center", "normal");
+  // XP progress
+  rr(c, 440, 146, 400, 12, 6);
+  c.fillStyle = "rgba(247,234,208,0.18)"; c.fill();
+  rr(c, 440, 146, 400 * Math.min(1, pl.frac), 12, 6);
+  const xg = c.createLinearGradient(440, 0, 840, 0);
+  xg.addColorStop(0, "#2a8aa8"); xg.addColorStop(1, "#ffd166");
+  c.fillStyle = xg; c.fill();
+  text(c, `${pl.into}/${pl.need} XP to Lv ${pl.level + 1}`, 640, 172, 13.5, "rgba(247,234,208,0.8)", "center", "normal");
+  // achievements: 4 x 2 grid
   ACHIEVEMENTS.forEach((a, i) => {
-    const col = i % 2, row = Math.floor(i / 2);
-    const x = 196 + col * 462, y = 182 + row * 92;
+    const col = i % 4, row = Math.floor(i / 4);
+    const x = 126 + col * 262, y = 192 + row * 96;
     const got = state.save.achievements.includes(a.id);
-    rr(c, x, y, 436, 80, 14);
+    rr(c, x, y, 248, 84, 14);
     c.fillStyle = got ? "rgba(90,64,20,0.55)" : "rgba(16,32,46,0.85)"; c.fill();
     c.strokeStyle = got ? "#ffd166" : "rgba(240,199,116,0.3)";
     c.lineWidth = got ? 2.6 : 1.5; c.stroke();
-    text(c, got ? a.icon : "🔒", x + 42, y + 40, 34, CREAM, "center");
-    text(c, `${a.name} · ${a.arabic}`, x + 84, y + 28, 20, got ? CREAM : "rgba(247,234,208,0.5)", "left");
-    text(c, a.how, x + 84, y + 56, 15, "rgba(247,234,208,0.72)", "left", "normal");
+    text(c, got ? a.icon : "🔒", x + 124, y + 26, 30, CREAM, "center");
+    text(c, a.name, x + 124, y + 54, 16.5, got ? CREAM : "rgba(247,234,208,0.5)", "center");
+    text(c, a.arabic, x + 124, y + 73, 14, got ? GOLD : "rgba(247,234,208,0.45)", "center", "normal");
   });
-  // per-level records strip
-  text(c, "Your best hunts", 640, 478, 22, CREAM, "center");
-  LEVELS.forEach((level, i) => {
-    const rec = levelRecord(state.save, level.id);
-    const x = 226 + i * 142;
-    text(c, `${i + 1}`, x, 512, 18, GOLD, "center");
-    text(c, "⭐".repeat(rec.stars) || "—", x, 540, 16, CREAM, "center");
-    text(c, rec.bestScore ? String(rec.bestScore) : "—", x, 566, 16, "rgba(247,234,208,0.85)", "center", "normal");
-    text(c, rec.bestTime ? `${rec.bestTime}s` : "—", x, 590, 15, "rgba(247,234,208,0.65)", "center", "normal");
+  // personal leaderboard: your best hunts, ranked — beat your own records
+  text(c, "👑 Your Leaderboard — best hunts ranked", 640, 414, 23, CREAM, "center");
+  const ranked = LEVELS
+    .map((level) => ({ level, rec: levelRecord(state.save, level.id) }))
+    .sort((a, b) => b.rec.bestScore - a.rec.bestScore);
+  const medals = ["🥇", "🥈", "🥉", "4", "5", "6"];
+  ranked.forEach(({ level, rec }, i) => {
+    const col = i % 2, row = Math.floor(i / 2);
+    const x = 150 + col * 510, y = 442 + row * 54;
+    rr(c, x, y, 480, 46, 12);
+    c.fillStyle = i === 0 && rec.bestScore ? "rgba(90,64,20,0.6)" : "rgba(16,32,46,0.8)"; c.fill();
+    c.strokeStyle = i === 0 && rec.bestScore ? "#ffd166" : "rgba(240,199,116,0.35)";
+    c.lineWidth = i === 0 && rec.bestScore ? 2.4 : 1.4; c.stroke();
+    text(c, medals[i], x + 34, y + 24, 21, CREAM, "center");
+    text(c, `${level.name}`, x + 66, y + 24, 18, CREAM, "left");
+    text(c, rec.bestScore
+      ? `${"⭐".repeat(rec.stars)}  ${rec.bestScore} pts${rec.bestTime ? ` · ${rec.bestTime}s` : ""}`
+      : "not cleared yet", x + 462, y + 24, 17, GOLD, "right", "normal");
   });
   for (const b of buttonsFor(state)) drawButton(c, b, t);
 }
@@ -399,6 +456,43 @@ function drawPaused(c, state, t) {
   lines.forEach((line, i) =>
     text(c, line, 640, 364 + i * 34, 18, "rgba(247,234,208,0.88)", "center", "normal"));
   for (const b of buttonsFor(state)) drawButton(c, b, t);
+}
+
+function drawToasts(c, state, t) {
+  const live = (state.toasts || []).filter((x) => t - x.at < 3.2).slice(-2);
+  live.forEach((toast, i) => {
+    const age = t - toast.at;
+    const slide = Math.min(1, age / 0.35);
+    const fade = age > 2.6 ? 1 - (age - 2.6) / 0.6 : 1;
+    const y = 96 + i * 46 - (1 - slide) * 18;
+    c.save();
+    c.globalAlpha = Math.max(0, fade);
+    rr(c, 390, y, 500, 40, 20);
+    c.fillStyle = "rgba(58,36,8,0.92)"; c.fill();
+    c.strokeStyle = "#ffd166"; c.lineWidth = 2; c.stroke();
+    text(c, toast.text, 640, y + 21, 17, "#ffe6ae", "center");
+    c.restore();
+  });
+}
+
+// Deterministic confetti rain for record breaks and level-ups.
+function drawConfetti(c, state, t) {
+  const age = t - state.modeSince;
+  if (age > 3.4) return;
+  const colors = ["#ffd166", "#2a8aa8", "#7de08a", "#ff9a7a", "#f7ead0"];
+  for (let i = 0; i < 90; i++) {
+    const seed = i * 137.5;
+    const x = (seed * 7.3) % VIEW.w + Math.sin(t * 2 + i) * 14;
+    const speed = 90 + (seed % 70);
+    const y = ((seed + age * speed) % (VIEW.h + 60)) - 30;
+    c.save();
+    c.translate(x, y);
+    c.rotate(t * (2 + (i % 5)) + i);
+    c.globalAlpha = Math.max(0, 1 - age / 3.4);
+    c.fillStyle = colors[i % colors.length];
+    c.fillRect(-4, -2.5, 8, 5);
+    c.restore();
+  }
 }
 
 export function draw(c, state, t) {
@@ -423,4 +517,7 @@ export function draw(c, state, t) {
   if (state.mode === "map") drawMap(c, state, t);
   if (state.mode === "log") drawLog(c, state, t);
   if (state.mode === "paused") drawPaused(c, state, t);
+  if (state.mode === "result" && state.earned &&
+      (state.earned.newBestScore || state.earned.levelUp)) drawConfetti(c, state, t);
+  drawToasts(c, state, t);
 }
